@@ -190,6 +190,8 @@ table.rep tr.cat td{font-weight:700;background:var(--bg);padding-top:10px}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:8px 0 4px}
 .vgrid .vbtn{padding:18px 10px;font-size:18px;font-weight:700;border-radius:12px}
 .vgrid .vbtn.ghost{font-weight:400;color:var(--muted)}
+.vgrid .vbtn .vcnt{display:block;font-size:15px;font-family:var(--mono);color:var(--accent,#2e7d32);min-height:20px;margin-top:2px}
+.vgrid .vbtn.has{outline:2px solid var(--accent,#2e7d32);outline-offset:-2px}
 .vgrid .vbtn small{display:block;font-weight:400;font-size:14px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
 .cal .cw{text-align:center;font-size:13px;color:var(--muted);padding:4px 0}
@@ -707,10 +709,14 @@ function pickSize(base,sibs){
   document.querySelectorAll(".vbtn").forEach(b=>b.onclick=()=>{closeModal(); addItem(sibs[+b.dataset.i],"");});
 }
 function pickVariant(m,vs){
-  modal(`<h3>${esc(m.name)} 종류</h3><div class="vgrid">${vs.map(v=>`<button class="vbtn" data-v="${esc(v)}">${esc(v)}</button>`).join("")}<button class="vbtn ghost" data-v="">안 정함</button></div>
-    <div class="row"><button id="mNo">취소</button></div>`);
+  /* 창을 닫지 않고 여러 종류를 계속 고를 수 있음: 누를 때마다 1개 추가, 버튼에 이 테이블 수량 표시 */
+  modal(`<h3>${esc(m.name)} 종류</h3><p class="hint" style="margin:0 0 4px">누를 때마다 1개씩 들어갑니다. 다 고른 뒤 완료를 누르세요.</p><div class="vgrid">${vs.map(v=>`<button class="vbtn" data-v="${esc(v)}">${esc(v)}<b class="vcnt"></b></button>`).join("")}<button class="vbtn ghost" data-v="">안 정함<b class="vcnt"></b></button></div>
+    <div class="row"><button class="primary" id="mNo">완료</button></div>`);
   $("mNo").onclick=closeModal;
-  document.querySelectorAll(".vbtn").forEach(b=>b.onclick=()=>{closeModal(); addItem(m,b.dataset.v);});
+  const upd=()=>{ const t=S.tables[cur]; document.querySelectorAll("#modalBox .vbtn").forEach(b=>{ const n=t?t.items.reduce((a,x)=>a+(x.name===m.name&&(x.v||"")===b.dataset.v?x.qty:0),0):0;
+    b.querySelector(".vcnt").textContent=n?"× "+n:""; b.classList.toggle("has",n>0); }); };
+  document.querySelectorAll("#modalBox .vbtn").forEach(b=>b.onclick=()=>{ addItem(m,b.dataset.v); upd(); });
+  upd();
 }
 
 /* modal helpers (no alert/prompt) */
