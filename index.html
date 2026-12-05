@@ -583,7 +583,7 @@ const SVC_LBL=" (서비스)";
 // 학생 할인(t.disc 5/10%): 음식(주류·음료 제외) 금액에서만 할인, 세금은 할인 전 금액 기준
 function calc(t){const it=t?.items||[];const items=it.reduce((a,x)=>a+lineAmt(x),0);const svc=it.reduce((a,x)=>a+(x.svc?x.price*x.qty:0),0);
   const discPct=t?.disc||0;const food=it.reduce((a,x)=>a+(isBar(x)?0:lineAmt(x)),0);const disc=Math.round(food*discPct)/100;
-  const sub=Math.round((items-disc)*100)/100;const tax=Math.round((items+svc)*S.settings.tax)/100;const total=Math.round((sub+tax)*100)/100;const gratPct=t?.grat||0;const grat=Math.round(total*gratPct)/100;return{items,disc,discPct,sub,svc,tax,total,gratPct,grat,due:Math.round((total+grat)*100)/100}}
+  const sub=Math.round((items-disc)*100)/100;const tax=Math.round(items*S.settings.tax)/100; /* 서비스(무료) 품목에는 세금을 붙이지 않음 */const total=Math.round((sub+tax)*100)/100;const gratPct=t?.grat||0;const grat=Math.round(total*gratPct)/100;return{items,disc,discPct,sub,svc,tax,total,gratPct,grat,due:Math.round((total+grat)*100)/100}}
 const GRAT_LBL=p=>"Gratuity "+p+"% (incl. tax)";
 const DISC_LBL=p=>"Student discount "+p+"% (food)";
 function toggleSvc(t,i){
@@ -785,7 +785,7 @@ function receiptDoc(t,id,no,when,paid){
   const d=[{logo:1,size:330,wm:S.settings.watermark!==false},{t:s.addr,s:22,a:"c",gap:6},{t:s.phone,s:22,a:"c"},{hr:1},
     {l:label(id),r:"#"+no,s:26},...(custStr(t)?[{t:custStr(t),s:24}]:[]),{l:dt.toLocaleDateString("en-US"),r:dt.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}),s:26},{hr:1}];
   t.items.forEach(x=>{ d.push({l:x.qty+" "+dn(x)+(x.svc?SVC_LBL:""),r:money(lineAmt(x)),s:28}); const z=itemZh(x); const sub=[x.en,z].filter(Boolean).join(" · "); if(sub)d.push({t:sub,s:22,ind:26}); });
-  d.push({hr:1},{l:"Subtotal",r:money(c.items),s:26},...(c.disc?[{l:DISC_LBL(c.discPct),r:"-"+money(c.disc),s:24}]:[]),...(c.svc?[{l:"Service items (taxable)",r:money(c.svc),s:22}]:[]),{l:"Tax "+s.tax+"%",r:money(c.tax),s:26},...(c.grat?[{l:"Total",r:money(c.total),s:24},{l:GRAT_LBL(c.gratPct),r:money(c.grat),s:24}]:[]),{l:"TOTAL",r:money(c.due),s:34,b:1});
+  d.push({hr:1},{l:"Subtotal",r:money(c.items),s:26},...(c.disc?[{l:DISC_LBL(c.discPct),r:"-"+money(c.disc),s:24}]:[]),...(c.svc?[{l:"Service items (no charge)",r:money(c.svc),s:22}]:[]),{l:"Tax "+s.tax+"%",r:money(c.tax),s:26},...(c.grat?[{l:"Total",r:money(c.total),s:24},{l:GRAT_LBL(c.gratPct),r:money(c.grat),s:24}]:[]),{l:"TOTAL",r:money(c.due),s:34,b:1});
   if(paid)d.push({t:"PAID",s:30,b:1,a:"c",gap:8});
   d.push({hr:1},{t:"감사합니다! Thank you! 谢谢!",s:26,a:"c"});
   return d;
@@ -849,7 +849,7 @@ const useCloudPrint=()=>!usePass()&&CLOUD&&db&&(S.settings.printMode||"cloud")==
 function passPrint(png,kind,id){
   const html='<!DOCTYPE html><html><body style="margin:0;padding:0"><img style="display:block;width:576px" src="data:image/png;base64,'+png+'"></body></html>';
   const back=location.origin+location.pathname+"?pp="+encodeURIComponent(kind||"print")+(id?"&tb="+encodeURIComponent(id):"");
-  const port=ppPort().trim();
+  let port=ppPort().trim(); if(/^\d+\.\d+\.\d+\.\d+$/.test(port))port="TCP:"+port; /* 숫자만 넣어도 TCP: 자동 */
   location.href="starpassprnt://v1/print/nopreview?size=576&cut=partial"+(port?"&port="+encodeURIComponent(port):"")+"&back="+encodeURIComponent(back)+"&html="+encodeURIComponent(html);
 }
 /* PassPRNT 앱에서 돌아왔을 때: 결과 알림 + 보던 테이블 다시 열기 */
@@ -922,7 +922,7 @@ function receiptHtml(t,id,no,when,paid){
     <div class="r"><span>${label(id)}</span><span>#${no}</span></div>${custStr(t)?`<div>${esc(custStr(t))}</div>`:""}
     <div class="r"><span>${d.toLocaleDateString("en-US")}</span><span>${d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></div><hr>
     ${t.items.map(x=>`<div class="r"><span>${x.qty} ${esc(dn(x))}${x.svc?SVC_LBL:""}</span><span>${money(lineAmt(x))}</span></div>${(x.en||itemZh(x))?`<div style="margin:-2px 0 3px 14px">${esc([x.en,itemZh(x)].filter(Boolean).join(" · "))}</div>`:""}`).join("")}<hr>
-    <div class="r"><span>Subtotal</span><span>${money(c.items)}</span></div>${c.disc?`<div class="r"><span>${DISC_LBL(c.discPct)}</span><span>-${money(c.disc)}</span></div>`:""}${c.svc?`<div class="r"><span>Service items (taxable)</span><span>${money(c.svc)}</span></div>`:""}
+    <div class="r"><span>Subtotal</span><span>${money(c.items)}</span></div>${c.disc?`<div class="r"><span>${DISC_LBL(c.discPct)}</span><span>-${money(c.disc)}</span></div>`:""}${c.svc?`<div class="r"><span>Service items (no charge)</span><span>${money(c.svc)}</span></div>`:""}
     <div class="r"><span>Tax ${s.tax}%</span><span>${money(c.tax)}</span></div>${c.grat?`<div class="r"><span>Total</span><span>${money(c.total)}</span></div><div class="r"><span>${GRAT_LBL(c.gratPct)}</span><span>${money(c.grat)}</span></div>`:""}
     <div class="r b"><span>TOTAL</span><span>${money(c.due)}</span></div>
     ${paid?`<div class="c b">PAID</div>`:""}
@@ -959,7 +959,7 @@ $("btnPaid").onclick=()=>{
     const tip=m==="카드"?t1:0, cashTip=Math.round((t2+(m==="카드"?0:t1))*100)/100; closeModal();
     let no=S.tables[id]&&S.tables[id].no; if(!no)no=await nextReceiptNo();
     const tt=S.tables[id]; if(!tt||!tt.items.length)return; const c=calc(tt);
-    addSale({no,table:id,time:Date.now(),method:m,sub:c.sub,tax:c.tax,total:c.total,svc:c.svc,disc:c.disc,discPct:c.discPct,tip,cashTip,cust:custStr(tt),taxable:Math.round((c.items+c.svc)*100)/100,items:tt.items.map(x=>{const f=menu().find(y=>y.name===x.name);return {n:dn(x)+(x.svc?SVC_LBL:""),q:x.qty,p:x.svc?0:x.price,c:f?f.cat:"기타"}}),tbl:JSON.parse(JSON.stringify(Object.assign({},tt,{no})))});
+    addSale({no,table:id,time:Date.now(),method:m,sub:c.sub,tax:c.tax,total:c.total,svc:c.svc,disc:c.disc,discPct:c.discPct,tip,cashTip,cust:custStr(tt),taxable:Math.round(c.items*100)/100,items:tt.items.map(x=>{const f=menu().find(y=>y.name===x.name);return {n:dn(x)+(x.svc?SVC_LBL:""),q:x.qty,p:x.svc?0:x.price,c:f?f.cat:"기타"}}),tbl:JSON.parse(JSON.stringify(Object.assign({},tt,{no})))});
     const w=Date.now(); const html=receiptHtml(tt,id,no,w,true); const rdoc=receiptDoc(tt,id,no,w,true); S.tables[id]={items:[]}; commitTable(id); if(cur===id)back(); if(pr)sendPrint(rdoc,html,"receipt",id); };
   $("mCard").onclick=()=>fin("카드"); $("mCash").onclick=()=>fin("현금");
 };
@@ -1021,7 +1021,7 @@ function closeTable(list){const d=closeData(list); const row=(l,v,c)=>`<tr${c?` 
    ${row(`<b style="font-size:19px">총 토탈 (매출 + 팁 + 세금)</b>`,`<b style="font-size:19px">${money(d.total+d.tip)}</b>`,"hl")}
    ${row("매출 · 세금","", "sec")}
    ${row("음식·음료 매출 (세전, 할인 후)",money(d.sub))}
-   ${row("과세 대상 금액 (할인 전 + 서비스)",money(d.taxable))}
+   ${row("과세 대상 금액 (할인 전)",money(d.taxable))}
    ${row("세금 "+S.settings.tax+"%",money(d.tax),"hl")}
    ${row("매출 합계 (세금 포함, 팁 제외)",money(d.total),"hl")}
    ${row("할인 합계",d.disc?"−"+money(d.disc):money(0))}
