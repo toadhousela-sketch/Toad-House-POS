@@ -1142,7 +1142,7 @@ function payCalc(shifts){
   // 캘리포니아 기준 참고용: 하루 8시간 초과 1.5배, 12시간 초과 2배, 주 40시간 초과 1.5배
   const byEmp={};
   shifts.forEach(sh=>{ const E=byEmp[sh.e]=byEmp[sh.e]||{e:sh.e,n:sh.n,days:{},total:0,reg:0,ot:0,dt:0,open:0};
-    const d=new Date(sh.time); const key=d.toLocaleDateString("en-CA"); E.days[key]=(E.days[key]||0)+workMs(sh); if(!sh.out)E.open++; });
+    const d=new Date(sh.time); const key=d.toLocaleDateString("en-CA"); E.days[key]=(E.days[key]||0)+((sh.out||Date.now()-sh.time<16*3600000)?workMs(sh):0); if(!sh.out)E.open++; /* 퇴근 누락(16시간 지난 것)은 시간에 넣지 않음 */ });
   Object.values(byEmp).forEach(E=>{ const weeks={};
     Object.keys(E.days).sort().forEach(k=>{ const h=E.days[k]/3600000; const reg=Math.min(h,8), ot=Math.min(Math.max(h-8,0),4), dt=Math.max(h-12,0);
       const d=new Date(k+"T12:00:00"); const wk=periodRange("week",d.getTime())[0].toLocaleDateString("en-CA");
@@ -1187,6 +1187,14 @@ async function showTimesheet(){
   const sumT=sum.length?`<table class="rep num tc"><tr><td><b>직원<br><span class="sm">Employee</span></b></td><td class="q">일수<br><span class="sm">Days</span></td><td>총 시간<br><span class="sm">Total</span></td><td>정규<br><span class="sm">Regular</span></td><td>초과 1.5배<br><span class="sm">OT 1.5x</span></td><td>2배<br><span class="sm">DT 2x</span></td></tr>
     ${sum.map(E=>`<tr><td><button class="empLink" data-emp="${esc(E.e)}">${esc(E.n)}</button>${E.open?` <span class="sm" style="color:var(--danger)">퇴근 누락 · Missing out ${E.open}</span>`:""}</td><td class="q">${E.nDays}</td><td><b>${f(E.total)}</b></td><td>${f(E.reg)}</td><td>${f(E.ot)}</td><td>${f(E.dt)}</td></tr>`).join("")}</table>
     <p class="hint">시간 단위(소수). 초과근무는 캘리포니아 기준(하루 8시간·주 40시간 초과 1.5배, 하루 12시간 초과 2배)으로 계산한 참고용입니다.<br>Hours in decimals. Overtime estimated under California rules (over 8h/day or 40h/week = 1.5x, over 12h/day = 2x), for reference only.</p>`:"<p class='hint'>이 기간에 근무 기록이 없습니다. · No shifts in this period.</p>";
+  /* 직원 한 명 보기일 때: 날짜별 근무시간 표 */
+  let dayT="";
+  if(TC.emp&&list.length){ const byDay={}; list.forEach(sh=>{ const k=new Date(sh.time).toLocaleDateString("en-CA"); const D=byDay[k]=byDay[k]||{ms:0,t:[],open:false};
+      const live=!sh.out&&Date.now()-sh.time<16*3600000; if(sh.out||live)D.ms+=workMs(sh); else D.open=true; D.t.push(tstr(sh.time)+" – "+(sh.out?tstr(sh.out):(live?"근무 중":"퇴근 누락"))); });
+    const keys=Object.keys(byDay).sort(); const tot=keys.reduce((t,k)=>t+byDay[k].ms,0);
+    dayT=`<h4>날짜별 근무시간 · Hours by day</h4><table class="rep num tc dayTbl"><tr><td><b>날짜<br><span class="sm">Date</span></b></td><td>출근 – 퇴근<br><span class="sm">In – Out</span></td><td>시간<br><span class="sm">Hours</span></td></tr>
+      ${keys.map(k=>{const D=byDay[k]; const d=new Date(k+"T12:00:00"); return `<tr><td>${d.toLocaleDateString("ko-KR",{month:"numeric",day:"numeric",weekday:"short"})}</td><td>${D.t.join("<br>")}</td><td><b>${hrs(D.ms)}</b><div class="sub">${hm(D.ms)}${D.open?' · <b style="color:var(--danger)">퇴근 누락</b>':""}</div></td></tr>`}).join("")}
+      <tr><td><b>합계 · Total</b></td><td>${keys.length}일 · days</td><td><b>${hrs(tot)}</b><div class="sub">${hm(tot)}</div></td></tr></table>`; }
   const tipT=(!TC.emp&&sum.length)?`<p class="hint">직원 이름을 누르면 그 직원 기록만 봅니다. · Tap a name to see only that employee.</p>`:"";
   const rows=list.slice().reverse().map(sh=>{const d=new Date(sh.time); const live=!sh.out&&Date.now()-sh.time<16*3600000;
     return `<tr><td>${esc(sh.n)} · ${d.toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"})}<div class="sub">${tstr(sh.time)} – ${sh.out?tstr(sh.out):(live?"근무 중 · Working":'<b style="color:var(--danger)">퇴근 누락 · Missing out</b>')} · 휴식 Break ${Math.round(brMs(sh)/60000)} min${sh.edited?" · 수정됨 Edited":""}</div></td>
@@ -1194,7 +1202,7 @@ async function showTimesheet(){
   modal(`<h3>근무 기록 · Timesheet</h3>
    <div class="seg">${[["day","일 · Day"],["week","주 · Week"],["month","월 · Month"]].map(([m,l])=>`<button data-tm="${m}" class="${TC.mode===m?"on":""}">${l}</button>`).join("")}
      <span class="spacer"></span><button id="tcPrev" class="rpNav">◀</button><button id="tcToday" class="rpNav">오늘 · Today</button><button id="tcCal" class="rpNav">📅 달력 · Calendar</button><button id="tcNext" class="rpNav">▶</button></div>
-   <h4>${periodLabel(TC.mode,a,b)}</h4>${empBar}${sumT}${tipT}
+   <h4>${periodLabel(TC.mode,a,b)}</h4>${empBar}${sumT}${tipT}${dayT}
    <div class="row" style="justify-content:flex-start"><button id="tcAdd">기록 추가 · Add shift</button><button id="tcEmp">직원 관리 · Employees</button><button id="tcCsv">엑셀(CSV) · Export</button></div>
    <h4>출퇴근 내역 · Shifts</h4>${list.length?`<table class="rep num tc">${rows}</table>`:"<p class='hint'>내역이 없습니다. · No shifts.</p>"}
    <div class="row"><button id="mNo">닫기 · Close</button></div>`);
