@@ -207,6 +207,7 @@ table.rep tr.cat td{font-weight:700;background:var(--bg);padding-top:10px}
 @media (max-width:520px){.cal{gap:2px}.cal .cd{min-height:54px;padding:3px 2px}.cal .cd .ds{font-size:10px}.cal .cd .dc{font-size:9px}}
 .seg .rpNav{padding:10px 16px;font-size:16px;font-weight:700;touch-action:manipulation}
 .empLink{background:none;border:0;padding:6px 2px;font:inherit;font-weight:700;color:var(--accent,#0a66c2);text-decoration:underline;cursor:pointer;touch-action:manipulation}
+.chkLbl{display:block;margin:10px 0 4px;max-width:340px}
 .ckBox{width:26px;height:26px;vertical-align:middle;margin:0 8px 0 0;accent-color:var(--accent,#2e7d32)}
 .ckDay{display:inline-flex;align-items:center;cursor:pointer;padding:6px 0;white-space:nowrap}
 .dayTbl td:first-child{white-space:nowrap}
@@ -1082,7 +1083,7 @@ function exportCsv(list,a,b){
 
 
 /* ===== 출퇴근 (Time Clock) ===== */
-const TC={mode:"week",anchor:0,emp:"",unsel:{}};
+const TC={mode:"week",anchor:0,emp:"",unsel:{},chk:""};
 const hm=ms=>{const m=Math.round(ms/60000);return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m"};
 const hrs=ms=>(Math.round(ms/36000)/100).toFixed(2);
 const tstr=t=>new Date(t).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
@@ -1217,15 +1218,17 @@ async function showTimesheet(){
         box.innerHTML=`<table class="rep num tc payTbl"><tr><td>체크한 날 · Checked</td><td>${P.days.length}일 · ${h2(P.total)} h</td></tr>
           <tr><td>정규 Regular ${h2(P.reg)} h × ${money(pr)}</td><td>${money(P.pReg)}</td></tr>${P.ot?`<tr><td>초과 1.5배 OT ${h2(P.ot)} h × ${money(pr*1.5)}</td><td>${money(P.pOt)}</td></tr>`:""}${P.dt?`<tr><td>2배 DT ${h2(P.dt)} h × ${money(pr*2)}</td><td>${money(P.pDt)}</td></tr>`:""}
           <tr><td><b>줄 돈 합계 · Pay due</b></td><td><b style="font-size:22px">${money(P.pay)}</b></td></tr></table>
+          <label class="hint chkLbl">체크 번호 · Check # (있으면 · optional)<input id="pbChk" inputmode="numeric" autocomplete="off" placeholder="예: 1234" value="${esc(TC.chk||"")}"></label>
           <div class="row" style="justify-content:flex-start"><button id="pbPrint">🖨 체크한 날 명세 출력 · Print</button><button class="primary" id="pbPaid">✓ 체크한 날 지급 완료로 기록 · Mark paid</button></div>
           <p class="hint">세금 떼기 전 금액입니다. 지급 완료로 기록하면 아래 "이미 준 시간"으로 옮겨집니다. · Before taxes.</p>`;
-        $("pbPrint").onclick=()=>sendPrint(payDoc(nm,a,b,P),payHtml(nm,a,b,P),"report","");
-        $("pbPaid").onclick=()=>confirmBox(`${esc(nm)}에게 ${money(P.pay)} 지급한 것으로 기록할까요?<br><span class="hint">${P.days.length}일 · ${h2(P.total)}시간 · ${P.days.map(x=>payDay(x.k)).join(", ")}</span>`,async()=>{
-          try{ await markPaid(TC.emp,nm,a,b,P); TC.unsel={}; toast("지급 완료로 기록했습니다 · Marked paid"); }catch(e){ toast("기록하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); } showTimesheet(); }); }; }
+        $("pbChk").oninput=()=>{TC.chk=$("pbChk").value.trim()};
+        $("pbPrint").onclick=()=>{ const d=Object.assign({},P,{chk:TC.chk}); sendPrint(payDoc(nm,a,b,d),payHtml(nm,a,b,d),"report",""); };
+        $("pbPaid").onclick=()=>confirmBox(`${esc(nm)}에게 ${money(P.pay)} 지급한 것으로 기록할까요?<br><span class="hint">${P.days.length}일 · ${h2(P.total)}시간 · ${P.days.map(x=>payDay(x.k)).join(", ")}${TC.chk?" · Check #"+esc(TC.chk):" · 체크 번호 없음"}</span>`,async()=>{
+          try{ await markPaid(TC.emp,nm,a,b,P,TC.chk); TC.unsel={}; TC.chk=""; toast("지급 완료로 기록했습니다 · Marked paid"); }catch(e){ toast("기록하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); } showTimesheet(); }); }; }
     else if(list.length) dayT+=`<h4 class="unH">아직 안 준 시간 · Unpaid</h4><p class="hint">이 기간에는 안 준 시간이 없습니다. · Nothing unpaid in this period.</p>`;
     if(pd.length) dayT+=`<h4 class="pdH">이미 준 시간 · Paid</h4>`+mkT(pd,true);
     try{ pays=(await paysFor(TC.emp)).sort((x,y)=>y.at-x.at); }catch(e){ pays=[]; }
-    if(pays.length) dayT+=`<h4>지급 내역 · Payments</h4><table class="rep num tc paysTbl">${pays.map(p=>`<tr><td><b>${new Date(p.at).toLocaleDateString("en-US")}</b> 지급 · Paid<div class="sub">${payRange(p.a,p.b)} · ${(p.days||[]).length}일 · ${Number(p.total||0).toFixed(2)} h</div></td><td><b>${money(p.pay||0)}</b></td><td><button class="ghost" data-pp="${p.k}">🖨 다시 출력</button> <button class="ghost" data-pu="${p.k}">취소 · Undo</button></td></tr>`).join("")}</table>`;
+    if(pays.length) dayT+=`<h4>지급 내역 · Payments</h4><table class="rep num tc paysTbl">${pays.map(p=>`<tr><td><b>${new Date(p.at).toLocaleDateString("en-US")}</b> 지급 · Paid<div class="sub">${payRange(p.a,p.b)} · ${(p.days||[]).length}일 · ${Number(p.total||0).toFixed(2)} h</div><div class="sub paidTag">${p.chk?"Check #"+esc(String(p.chk)):"체크 번호 없음 · No check #"}</div></td><td><b>${money(p.pay||0)}</b></td><td><button class="ghost" data-pc="${p.k}">Check #</button> <button class="ghost" data-pp="${p.k}">🖨 다시 출력</button> <button class="ghost" data-pu="${p.k}">취소 · Undo</button></td></tr>`).join("")}</table>`;
   }
   const tipT=(!TC.emp&&sum.length)?`<p class="hint">직원 이름을 누르면 그 직원 기록만 봅니다. · Tap a name to see only that employee.</p>`:"";
   const rows=list.slice().reverse().map(sh=>{const d=new Date(sh.time); const live=!sh.out&&Date.now()-sh.time<16*3600000;
@@ -1243,7 +1246,7 @@ async function showTimesheet(){
   const shift=n=>{const d=new Date(TC.anchor); if(TC.mode==="month")d.setMonth(d.getMonth()+n); else d.setDate(d.getDate()+(TC.mode==="week"?7:1)*n); TC.anchor=d.getTime(); showTimesheet();};
   $("tcPrev").onclick=()=>shift(-1); $("tcNext").onclick=()=>shift(1); $("tcToday").onclick=()=>{TC.anchor=Date.now();showTimesheet()};
   $("tcCal").onclick=()=>showClockCalendar(TC.anchor);
-  document.querySelectorAll("[data-emp]").forEach(x=>x.onclick=()=>{TC.emp=x.dataset.emp;TC.unsel={};showTimesheet()});
+  document.querySelectorAll("[data-emp]").forEach(x=>x.onclick=()=>{TC.emp=x.dataset.emp;TC.unsel={};TC.chk="";showTimesheet()});
   if($("tcAll"))$("tcAll").onclick=()=>{TC.emp="";TC.unsel={};showTimesheet()};
   if($("tcPay"))$("tcPay").onclick=()=>paySlip(TC.emp);
   if(renderPay){ renderPay();
@@ -1251,6 +1254,11 @@ async function showTimesheet(){
     cks().forEach(c=>c.onchange=()=>{ if(c.checked)delete TC.unsel[c.dataset.dk]; else TC.unsel[c.dataset.dk]=1; if($("dkAll"))$("dkAll").checked=cks().every(x=>x.checked); renderPay(); });
     if($("dkAll"))$("dkAll").onchange=()=>{ const on=$("dkAll").checked; cks().forEach(c=>{ c.checked=on; if(on)delete TC.unsel[c.dataset.dk]; else TC.unsel[c.dataset.dk]=1; }); renderPay(); }; }
   document.querySelectorAll("[data-pp]").forEach(x=>x.onclick=()=>{ const p=pays.find(q=>q.k===x.dataset.pp); if(!p)return; const d=Object.assign({days:[],reg:0,ot:0,dt:0,total:0,pReg:0,pOt:0,pDt:0,pay:0,rate:PAY_RATE_DEF},p); sendPrint(payDoc(p.n,p.a,p.b,d),payHtml(p.n,p.a,p.b,d),"report",""); });
+  document.querySelectorAll("[data-pc]").forEach(x=>x.onclick=()=>{ const p=pays.find(q=>q.k===x.dataset.pc); if(!p)return;
+    modal(`<h3>체크 번호 · Check #</h3><p class="hint">${esc(p.n)} · ${new Date(p.at).toLocaleDateString("en-US")} 지급 ${money(p.pay||0)}</p><input id="pcV" inputmode="numeric" autocomplete="off" placeholder="예: 1234" value="${esc(String(p.chk||""))}">
+      <div class="row"><button id="mNo">취소 · Cancel</button><button class="primary" id="mYes">저장 · Save</button></div>`);
+    $("pcV").focus(); $("mNo").onclick=showTimesheet;
+    $("mYes").onclick=async()=>{ try{ await setPayChk(p,$("pcV").value); toast("체크 번호를 저장했습니다"); }catch(e){ toast("저장하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); } showTimesheet(); }; });
   document.querySelectorAll("[data-pu]").forEach(x=>x.onclick=()=>{ const p=pays.find(q=>q.k===x.dataset.pu); if(!p)return;
     confirmBox(`${esc(p.n)} · ${new Date(p.at).toLocaleDateString("en-US")} 지급 ${money(p.pay||0)} 기록을 취소할까요?<br><span class="hint">그 날짜들이 다시 "아직 안 준 시간"으로 돌아갑니다.</span>`,async()=>{ try{ await unmarkPaid(p); toast("지급 기록을 취소했습니다"); }catch(e){ toast("취소하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); } showTimesheet(); }); });
   $("tcEmp").onclick=empManager; $("tcAdd").onclick=()=>editShift(null);
@@ -1276,11 +1284,14 @@ async function paysFor(e){
   if(CLOUD&&db){ const snap=await db.ref("pos/pays").once("value"); const o=[]; snap.forEach(c=>{const v=c.val(); if(v&&v.e===e)o.push(Object.assign({k:c.key},v))}); return o; }
   return Object.entries(S.pays||{}).filter(([k,x])=>x.e===e).map(([k,x])=>Object.assign({k},x));
 }
-async function markPaid(empId,name,a,b,d){ const t=Date.now();
-  const rec={e:empId,n:name,at:t,a,b,rate:d.rate,days:d.days,reg:d.reg,ot:d.ot,dt:d.dt,total:d.total,pReg:d.pReg,pOt:d.pOt,pDt:d.pDt,pay:d.pay,ks:d.ks};
+async function markPaid(empId,name,a,b,d,chk){ const t=Date.now();
+  const rec={e:empId,n:name,at:t,a,b,rate:d.rate,days:d.days,reg:d.reg,ot:d.ot,dt:d.dt,total:d.total,pReg:d.pReg,pOt:d.pOt,pDt:d.pDt,pay:d.pay,ks:d.ks,chk:String(chk||"").trim()};
   if(CLOUD&&db){ const key=db.ref("pos/pays").push().key; await db.ref("pos/pays/"+key).set(clean(rec));
     const up={}; d.ks.forEach(k=>{up[k+"/paid"]=key; up[k+"/paidAt"]=t;}); await db.ref("pos/shifts").update(up); return key; }
   const key=dbPush("pays",rec); d.ks.forEach(k=>{ if(S.shifts[k]){S.shifts[k].paid=key; S.shifts[k].paidAt=t;} }); saveLocal(); return key;
+}
+async function setPayChk(p,chk){ chk=String(chk||"").trim();
+  if(CLOUD&&db){ await db.ref("pos/pays/"+p.k+"/chk").set(chk); return; } if(S.pays[p.k]){ S.pays[p.k].chk=chk; saveLocal(); }
 }
 async function unmarkPaid(p){
   if(CLOUD&&db){ const up={}; (p.ks||[]).forEach(k=>{up[k+"/paid"]=null; up[k+"/paidAt"]=null;});
@@ -1298,7 +1309,9 @@ function payDoc(name,a,b,d){ const L=(l,v,o)=>Object.assign({l,r:v,s:24},o||{});
     L("정규 Regular "+h(d.reg)+" h × "+money(d.rate),money(d.pReg)));
   if(d.ot)doc.push(L("초과 OT 1.5x "+h(d.ot)+" h × "+money(d.rate*1.5),money(d.pOt)));
   if(d.dt)doc.push(L("2배 DT 2x "+h(d.dt)+" h × "+money(d.rate*2),money(d.pDt)));
-  doc.push({hr:1},L("합계 TOTAL · Pago total",money(d.pay),{b:1,s:36}),{hr:1},
+  doc.push({hr:1},L("합계 TOTAL · Pago total",money(d.pay),{b:1,s:36}));
+  if(d.chk)doc.push(L("체크 번호 Check # · Cheque",String(d.chk),{b:1,s:28}));
+  doc.push({hr:1},
     {t:"위 시간과 금액을 확인하고 받았습니다.",s:20},{t:"I confirm the hours above and received this amount.",s:20},{t:"Confirmo las horas y recibí esta cantidad.",s:20},
     {t:"서명 Signature · Firma",s:22,b:1,gap:56},{t:"______________________________",s:26},
     {t:"날짜 Date · Fecha",s:22,b:1,gap:40},{t:"______________________________",s:26},
@@ -1311,7 +1324,7 @@ function payHtml(name,a,b,d){ const r=(l,v,bd)=>`<div class="r${bd?" b":""}"><sp
     ${d.days.map(x=>r(payDay(x.k)+'<br><small>'+x.t.join(", ")+'</small>',h(x.h))).join("")}<hr>
     ${r("일한 날 Days",d.days.length)}${r("총 시간 Total hours",h(d.total),1)}<hr>
     ${r("정규 Regular "+h(d.reg)+" h × "+money(d.rate),money(d.pReg))}${d.ot?r("초과 OT 1.5x "+h(d.ot)+" h × "+money(d.rate*1.5),money(d.pOt)):""}${d.dt?r("2배 DT 2x "+h(d.dt)+" h × "+money(d.rate*2),money(d.pDt)):""}<hr>
-    ${r("합계 TOTAL · Pago total",money(d.pay),1)}<hr>
+    ${r("합계 TOTAL · Pago total",money(d.pay),1)}${d.chk?r("체크 번호 Check #",esc(String(d.chk)),1):""}<hr>
     <div>위 시간과 금액을 확인하고 받았습니다.<br>I confirm the hours above and received this amount.<br>Confirmo las horas y recibí esta cantidad.</div>
     <div style="margin-top:44px"><b>서명 Signature · Firma</b><br>______________________________</div><div style="margin-top:28px"><b>날짜 Date · Fecha</b><br>______________________________</div></div>`;
 }
@@ -1323,6 +1336,7 @@ function paySlip(empId){
     <label class="hint">시작일 · From<input id="psA" type="date" value="${iso(st)}"></label>
     <label class="hint">끝나는 날 · To<input id="psB" type="date" value="${iso(now)}"></label>
     <label class="hint">시급 · Hourly rate ($)<input id="psR" type="number" step="0.01" min="0" inputmode="decimal" value="${rate0.toFixed(2)}"></label>
+    <label class="hint">체크 번호 · Check # (있으면 · optional)<input id="psChk" inputmode="numeric" autocomplete="off" placeholder="예: 1234"></label>
     <p class="hint">이미 지급한 날은 빠지고, 아직 안 준 날만 들어갑니다. · Only unpaid days are included.</p>
     <div id="psOut"><p class="hint">불러오는 중… · Loading…</p></div>
     <div class="row"><button id="psNo" style="margin-right:auto">← 근무 기록 · Back</button><button id="psGo" disabled>🖨 출력 · Print</button><button class="primary" id="psPaid" disabled>✓ 지급 완료로 기록 · Mark paid</button></div>`);
@@ -1342,11 +1356,11 @@ function paySlip(empId){
     if(d.days.length){ cur={a,b,d,rate}; $("psGo").disabled=false; $("psPaid").disabled=false; } };
   ["psA","psB","psR"].forEach(id=>$(id).onchange=calc); $("psNo").onclick=showTimesheet;
   $("psGo").onclick=()=>{ if(!cur)return; if(Number(S.settings.payRate)!==cur.rate){ S.settings.payRate=cur.rate; commitSettings(); }
-    sendPrint(payDoc(name,cur.a,cur.b,cur.d),payHtml(name,cur.a,cur.b,cur.d),"report",""); };
-  $("psPaid").onclick=()=>{ if(!cur)return; const c=cur;
-    confirmBox(`${esc(name)}에게 ${money(c.d.pay)} 지급한 것으로 기록할까요?<br><span class="hint">${c.d.days.length}일 · ${c.d.total.toFixed(2)}시간 · ${payRange(c.a,c.b)}</span>`,async()=>{
+    const d=Object.assign({},cur.d,{chk:$("psChk").value.trim()}); sendPrint(payDoc(name,cur.a,cur.b,d),payHtml(name,cur.a,cur.b,d),"report",""); };
+  $("psPaid").onclick=()=>{ if(!cur)return; const c=cur, chk=$("psChk").value.trim();
+    confirmBox(`${esc(name)}에게 ${money(c.d.pay)} 지급한 것으로 기록할까요?<br><span class="hint">${c.d.days.length}일 · ${c.d.total.toFixed(2)}시간 · ${payRange(c.a,c.b)}${chk?" · Check #"+esc(chk):" · 체크 번호 없음"}</span>`,async()=>{
       if(Number(S.settings.payRate)!==c.rate){ S.settings.payRate=c.rate; commitSettings(); }
-      try{ await markPaid(empId,name,c.a,c.b,c.d); toast("지급 완료로 기록했습니다 · Marked paid"); }catch(e){ toast("기록하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); }
+      try{ await markPaid(empId,name,c.a,c.b,c.d,chk); toast("지급 완료로 기록했습니다 · Marked paid"); }catch(e){ toast("기록하지 못했습니다. 인터넷 연결을 확인해 주세요.",true); }
       TC.emp=empId; showTimesheet(); }); };
   /* 시작일 기본값: 아직 안 준 가장 오래된 날 (없으면 지난달 1일) */
   (async()=>{ try{ const u=(await shiftsBetween(0,Date.now()+60000)).filter(sh=>sh.e===empId&&sh.out&&!sh.paid); if(u.length){ const f=iso(new Date(Math.min(...u.map(sh=>sh.time)))); if($("psA")&&f!==$("psA").value)$("psA").value=f; } }catch(e){} if($("psA"))calc(); })();
@@ -1376,7 +1390,7 @@ function empManager(){
     <h4>새 직원 · New employee</h4><div class="empRow"><input id="neN" placeholder="이름 · Name"><input id="neP" placeholder="PIN" inputmode="numeric" maxlength="6"><span></span><button class="primary" id="neAdd">추가 · Add</button></div>
     <div class="row"><button id="mNo">← 근무 기록 · Timesheet</button></div>`);
   $("mNo").onclick=showTimesheet;
-  document.querySelectorAll("[data-hrs]").forEach(b=>b.onclick=()=>{TC.emp=b.dataset.hrs; TC.unsel={}; TC.mode="month"; TC.anchor=Date.now(); showTimesheet();});
+  document.querySelectorAll("[data-hrs]").forEach(b=>b.onclick=()=>{TC.emp=b.dataset.hrs; TC.unsel={}; TC.chk=""; TC.mode="month"; TC.anchor=Date.now(); showTimesheet();});
   const valid=(name,pin,id)=>{ if(!name){toast("이름을 넣어 주세요 · Enter a name",true);return false;} if(!/^\d{4,6}$/.test(pin)){toast("PIN은 숫자 4~6자리 · PIN must be 4–6 digits",true);return false;}
     if(empList().some(x=>x.id!==id&&String(x.pin)===pin)){toast("다른 직원이 쓰는 번호입니다 · PIN already in use",true);return false;} if(pin===String(S.settings.mgrPin||"")){toast("관리자 번호와 같을 수 없습니다 · Cannot match manager PIN",true);return false;} return true; };
   $("neAdd").onclick=()=>{const n=$("neN").value.trim(), p=$("neP").value.trim(); if(!valid(n,p,null))return; const k=dbPush("employees",{name:n,pin:p,active:true}); toast(n+" 추가했습니다 · added"); setTimeout(empManager,200);};
