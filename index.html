@@ -207,6 +207,7 @@ table.rep tr.cat td{font-weight:700;background:var(--bg);padding-top:10px}
 @media (max-width:520px){.cal{gap:2px}.cal .cd{min-height:54px;padding:3px 2px}.cal .cd .ds{font-size:10px}.cal .cd .dc{font-size:9px}}
 .seg .rpNav{padding:10px 16px;font-size:16px;font-weight:700;touch-action:manipulation}
 .empLink{background:none;border:0;padding:6px 2px;font:inherit;font-weight:700;color:var(--accent,#0a66c2);text-decoration:underline;cursor:pointer;touch-action:manipulation}
+.empHrs{margin:-2px 0 14px;padding-bottom:8px;border-bottom:1px solid rgba(128,128,128,.25)}
 .empBar{margin:6px 0 10px;padding:10px 12px;border:2px solid var(--accent,#0a66c2);border-radius:10px;line-height:1.7}
 .empBar .rpNav{margin-top:6px;padding:8px 14px;font-size:15px;font-weight:700}
 #ttl,#btnBack,#opened{white-space:nowrap} #btnCust{font-size:13px;padding:4px 10px;min-height:0;max-width:200px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:6px}
@@ -1310,10 +1311,11 @@ function editShift(sh){
 function empManager(){
   const L=empList();
   modal(`<h3>직원 관리 · Employees</h3><p class="hint">직원마다 출퇴근할 때 누를 번호(PIN, 4~6자리)를 정해 주세요.<br>Give each employee a 4–6 digit PIN for clocking in and out.</p>
-    ${L.map(e=>`<div class="empRow"><input data-n="${e.id}" value="${esc(e.name)}"><input data-p="${e.id}" value="${esc(e.pin)}" inputmode="numeric" maxlength="6"><label class="hint" style="margin:0"><input type="checkbox" data-a="${e.id}" ${e.active!==false?"checked":""} style="width:auto"> 재직 Active</label><button class="ghost" data-sv="${e.id}">저장 · Save</button></div>`).join("")||"<p class='hint'>아직 직원이 없습니다. · No employees yet.</p>"}
+    ${L.map(e=>`<div class="empRow"><input data-n="${e.id}" value="${esc(e.name)}"><input data-p="${e.id}" value="${esc(e.pin)}" inputmode="numeric" maxlength="6"><label class="hint" style="margin:0"><input type="checkbox" data-a="${e.id}" ${e.active!==false?"checked":""} style="width:auto"> 재직 Active</label><button class="ghost" data-sv="${e.id}">저장 · Save</button></div><div class="empHrs"><button class="empLink" data-hrs="${e.id}">📅 ${esc(e.name)} 일한 날짜·시간 보기 · Days &amp; hours</button></div>`).join("")||"<p class='hint'>아직 직원이 없습니다. · No employees yet.</p>"}
     <h4>새 직원 · New employee</h4><div class="empRow"><input id="neN" placeholder="이름 · Name"><input id="neP" placeholder="PIN" inputmode="numeric" maxlength="6"><span></span><button class="primary" id="neAdd">추가 · Add</button></div>
     <div class="row"><button id="mNo">← 근무 기록 · Timesheet</button></div>`);
   $("mNo").onclick=showTimesheet;
+  document.querySelectorAll("[data-hrs]").forEach(b=>b.onclick=()=>{TC.emp=b.dataset.hrs; TC.mode="month"; TC.anchor=Date.now(); showTimesheet();});
   const valid=(name,pin,id)=>{ if(!name){toast("이름을 넣어 주세요 · Enter a name",true);return false;} if(!/^\d{4,6}$/.test(pin)){toast("PIN은 숫자 4~6자리 · PIN must be 4–6 digits",true);return false;}
     if(empList().some(x=>x.id!==id&&String(x.pin)===pin)){toast("다른 직원이 쓰는 번호입니다 · PIN already in use",true);return false;} if(pin===String(S.settings.mgrPin||"")){toast("관리자 번호와 같을 수 없습니다 · Cannot match manager PIN",true);return false;} return true; };
   $("neAdd").onclick=()=>{const n=$("neN").value.trim(), p=$("neP").value.trim(); if(!valid(n,p,null))return; const k=dbPush("employees",{name:n,pin:p,active:true}); toast(n+" 추가했습니다 · added"); setTimeout(empManager,200);};
