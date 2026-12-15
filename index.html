@@ -1195,7 +1195,13 @@ async function showTimesheet(){
     const keys=Object.keys(byDay).sort(); const tot=keys.reduce((t,k)=>t+byDay[k].ms,0);
     dayT=`<h4>날짜별 근무시간 · Hours by day</h4><table class="rep num tc dayTbl"><tr><td><b>날짜<br><span class="sm">Date</span></b></td><td>출근 – 퇴근<br><span class="sm">In – Out</span></td><td>시간<br><span class="sm">Hours</span></td></tr>
       ${keys.map(k=>{const D=byDay[k]; const d=new Date(k+"T12:00:00"); return `<tr><td>${d.toLocaleDateString("ko-KR",{month:"numeric",day:"numeric",weekday:"short"})}</td><td>${D.t.join("<br>")}</td><td><b>${hrs(D.ms)}</b><div class="sub">${hm(D.ms)}${D.open?' · <b style="color:var(--danger)">퇴근 누락</b>':""}</div></td></tr>`}).join("")}
-      <tr><td><b>합계 · Total</b></td><td>${keys.length}일 · days</td><td><b>${hrs(tot)}</b><div class="sub">${hm(tot)}</div></td></tr></table>`; }
+      <tr><td><b>합계 · Total</b></td><td>${keys.length}일 · days</td><td><b>${(keys.reduce((t,k)=>t+Math.round(byDay[k].ms/36000),0)/100).toFixed(2)}</b><div class="sub">${hm(tot)}</div></td></tr></table>`;
+    /* 시급으로 계산한 지급액 (기간 안의 퇴근 찍은 기록만) */
+    const pr=Number(S.settings.payRate)||PAY_RATE_DEF, P=payData(list,pr), h2=n=>n.toFixed(2);
+    if(P.days.length) dayT+=`<h4>지급액 · Pay (시급 ${money(pr)}/h)</h4><table class="rep num tc payTbl">
+      <tr><td>정규 Regular ${h2(P.reg)} h × ${money(pr)}</td><td>${money(P.pReg)}</td></tr>${P.ot?`<tr><td>초과 1.5배 OT ${h2(P.ot)} h × ${money(pr*1.5)}</td><td>${money(P.pOt)}</td></tr>`:""}${P.dt?`<tr><td>2배 DT ${h2(P.dt)} h × ${money(pr*2)}</td><td>${money(P.pDt)}</td></tr>`:""}
+      <tr><td><b>줄 돈 합계 · Total pay</b></td><td><b style="font-size:22px">${money(P.pay)}</b></td></tr></table>
+      <p class="hint">세금 떼기 전 금액입니다. 시급은 급여 명세 출력 화면에서 바꿀 수 있습니다.${P.open?` <b style="color:var(--danger)">퇴근 누락 ${P.open}건은 빠져 있습니다.</b>`:""}<br>Before taxes. Change the rate on the pay slip screen.</p>`; }
   const tipT=(!TC.emp&&sum.length)?`<p class="hint">직원 이름을 누르면 그 직원 기록만 봅니다. · Tap a name to see only that employee.</p>`:"";
   const rows=list.slice().reverse().map(sh=>{const d=new Date(sh.time); const live=!sh.out&&Date.now()-sh.time<16*3600000;
     return `<tr><td>${esc(sh.n)} · ${d.toLocaleDateString("en-US",{weekday:"short",month:"numeric",day:"numeric"})}<div class="sub">${tstr(sh.time)} – ${sh.out?tstr(sh.out):(live?"근무 중 · Working":'<b style="color:var(--danger)">퇴근 누락 · Missing out</b>')} · 휴식 Break ${Math.round(brMs(sh)/60000)} min${sh.edited?" · 수정됨 Edited":""}</div></td>
