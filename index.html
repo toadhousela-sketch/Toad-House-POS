@@ -97,7 +97,7 @@ header.top h1 small{font-weight:500;color:var(--muted);font-size:13px}
 .tot{padding:12px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px}
 .tot .big{font-size:22px;font-weight:900}
 .discBtns.tipPct{margin:-6px 0 12px;flex-wrap:wrap;gap:8px} .discBtns.tipPct button{padding:10px 16px;font-size:16px;min-height:0}
-.discBtns{display:flex;align-items:center;gap:6px;color:var(--muted)} .discBtns button{padding:4px 10px;font-size:13px;min-height:0} .discBtns button.on{background:var(--toad);color:var(--toad-ink);border-color:var(--toad)} #disc{color:var(--danger)}
+.discBtns{display:flex;align-items:center;gap:6px;color:var(--muted)} .discBtns button{padding:4px 10px;font-size:13px;min-height:0;white-space:nowrap;flex:0 0 auto} .gratBtns{gap:4px} .gratBtns button{padding-left:8px;padding-right:8px} .discBtns button.on{background:var(--toad);color:var(--toad-ink);border-color:var(--toad)} #disc{color:var(--danger)}
 .ttab.openSum{white-space:nowrap;padding:3px 9px;line-height:1.15;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;border-style:dashed;min-width:auto;width:auto;position:sticky;right:0;z-index:2;background:var(--panel);color:var(--ink);box-shadow:-10px 0 10px -4px var(--panel)}
 .ttab.openSum.has{border-color:var(--busy);border-style:solid}
 .ttab.openSum b{font-size:15px;font-weight:800}
@@ -318,7 +318,7 @@ table.rep tr.cat td{font-weight:700;background:var(--bg);padding-top:10px}
       <span>소계</span><span class="num" id="sub"></span>
       <span class="discBtns">학생 할인 <button data-d="0">없음</button><button data-d="5">5%</button><button data-d="10">10%</button></span><span class="num" id="disc"></span>
       <span>세금 <span id="taxLbl"></span></span><span class="num" id="tax"></span>
-      <span class="discBtns gratBtns">단체 팁 <button data-g="0">없음</button><button data-g="20">20%</button><button data-g="22">22%</button><button data-g="25">25%</button></span><span class="num" id="grat"></span>
+      <span class="discBtns gratBtns">Gratuity <button data-g="0">없음</button><button data-g="20">20%</button><button data-g="22">22%</button><button data-g="25">25%</button></span><span class="num" id="grat"></span>
       <span class="big">합계</span><span class="big num" id="total"></span>
     </div>
     <div class="acts">
@@ -1003,7 +1003,7 @@ $("btnPaid").onclick=()=>{
   const t=S.tables[cur]; if(!t.items.length)return;
   const warn=t.items.some(needK)?"<p class='hint'>주방에 아직 안 보낸 메뉴가 있습니다.</p>":"";
   const c0=calc(t); const pct=[18,20,22,25]; const pb=id=>`<span class="discBtns tipPct" data-for="${id}">${pct.map(p=>`<button data-p="${p}">${p}%</button>`).join("")}<button data-p="0">지움</button></span>`;
-  modal(`<h3>${label(cur)} 결제 완료 처리</h3>${warn}<p class="num" style="font-size:22px;font-weight:900;margin:0">${money(c0.total)}${c0.grat?`<span class="hint" style="font-size:14px;font-weight:400"> + 단체 팁 ${c0.gratPct}% ${money(c0.grat)} = ${money(c0.due)}</span>`:""}</p>
+  modal(`<h3>${label(cur)} 결제 완료 처리</h3>${warn}<p class="num" style="font-size:22px;font-weight:900;margin:0">${money(c0.total)}${c0.grat?`<span class="hint" style="font-size:14px;font-weight:400"> + Gratuity ${c0.gratPct}% ${money(c0.grat)} = ${money(c0.due)}</span>`:""}</p>
     <label class="hint">카드 팁 (손님이 카드 영수증에 적은 팁, 없으면 비워 두세요)<input id="mTip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="${c0.grat?c0.grat.toFixed(2):""}"></label>${pb("mTip")}
     <label class="hint">현금 팁 (손님이 현금으로 준 팁, 없으면 비워 두세요)<input id="mCTip" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>${pb("mCTip")}
     <div class="row"><button id="mNo">취소</button><button id="mCard">카드</button><button id="mCash">현금</button></div>
